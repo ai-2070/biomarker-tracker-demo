@@ -6,10 +6,13 @@ example profile. Everything a visitor adds stays in their browser. The website i
 [biomarker-tracker-site](https://github.com/ai-2070/biomarker-tracker-site).
 
 This repository holds no copy of the app. At build time it fetches the app at the version in
-`app-version.txt`, applies `patches/online-demo.patch`, and builds the static page into `dist/`:
+`app-version.txt`, applies `patches/online-demo.patch`, and builds the static page into `dist/`.
+It uses exactly the Bun version in the app's `packageManager`, because only that version can read
+the app's lockfile; when the machine has a different one (Vercel's is older), it installs the right
+one from npm into `.bun/`:
 
 ```bash
-bash scripts/build.sh                                       # needs git and bash; installs Bun if missing
+bash scripts/build.sh                                       # needs git, bash and Node
 APP_REPO=../biomarker-tracker bash scripts/build.sh         # build from a local checkout instead
 ```
 
