@@ -18,7 +18,7 @@ jobs:
     name: Pinned version
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - run: bash scripts/build.sh
       - run: test -f dist/index.html && grep -q 'name="robots" content="noindex"' dist/index.html
 
@@ -26,7 +26,7 @@ jobs:
     name: With an older Bun installed (as on Vercel)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.2.0
@@ -38,7 +38,7 @@ jobs:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Use the newest release tag
         env:
           GH_TOKEN: ${{ github.token }}
