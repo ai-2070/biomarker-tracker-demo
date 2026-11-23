@@ -1,0 +1,35 @@
+name: Build
+
+# The demo is the app at a pinned version plus a patch. This builds it on every
+# change here, and once a week also against the app's newest release, so a
+# release that breaks the patch fails here before the version is bumped.
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pinned:
+    name: Pinned version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/build.sh
+      - run: test -f dist/index.html && grep -q 'name="robots" content="noindex"' dist/index.html
+
+  latest:
+    name: Newest app release
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use the newest release tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release view --repo ai-2070/biomarker-tracker --json tagName --jq .tagName > app-version.txt && cat app-version.txt
+      - run: bash scripts/build.sh
