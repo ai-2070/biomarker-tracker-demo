@@ -22,6 +22,17 @@ jobs:
       - run: bash scripts/build.sh
       - run: test -f dist/index.html && grep -q 'name="robots" content="noindex"' dist/index.html
 
+  old-bun:
+    name: With an older Bun installed (as on Vercel)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.2.0
+      - run: bash scripts/build.sh
+      - run: test -f dist/index.html
+
   latest:
     name: Newest app release
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
