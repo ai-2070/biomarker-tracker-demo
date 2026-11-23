@@ -18,7 +18,7 @@ jobs:
     name: Pinned version
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: bash scripts/build.sh
       - run: test -f dist/index.html && grep -q 'name="robots" content="noindex"' dist/index.html
 
@@ -27,7 +27,7 @@ jobs:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Use the newest release tag
         env:
           GH_TOKEN: ${{ github.token }}
