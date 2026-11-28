@@ -1,12 +1,12 @@
 diff --git a/apps/web/src/app/App.tsx b/apps/web/src/app/App.tsx
-index 432c3d3..7276497 100644
+index 3e7c21d..dd4f0e1 100644
 --- a/apps/web/src/app/App.tsx
 +++ b/apps/web/src/app/App.tsx
 @@ -4,6 +4,7 @@ import { localServer } from "./api";
  import { openBrain } from "./brain/store";
  import { AppShell, PlainShell } from "./components/AppShell";
  import { Notice } from "./components/ui";
-+import { ONLINE_DEMO } from "./onlineDemo";
++import { demoDataIsCurrent, markDemoDataCurrent, ONLINE_DEMO } from "./onlineDemo";
  import { AddResult } from "./pages/AddResult";
  import { BodyPage } from "./pages/BodyPage";
  import { BloodDashboardPage } from "./pages/DashboardPage";
@@ -18,7 +18,7 @@ index 432c3d3..7276497 100644
    createProfile,
    hasBrowserData,
    listProfiles,
-@@ -60,13 +62,21 @@ type Boot =
+@@ -61,13 +63,23 @@ type Boot =
  async function boot(): Promise<Boot> {
    // Static and folder-backed tabs share IndexedDB: both must participate in ownership.
    if (navigator.locks) await claimWorkingCopy();
@@ -36,9 +36,11 @@ index 432c3d3..7276497 100644
    const existing = await db.measurements.count();
    if (!server) {
 -    if (!(await isOnboarded())) return { state: "setup", mode: "browser", existing };
-+    if (!(await isOnboarded())) {
++    // The demo opens the example profile straight away, and makes it fresh when the demo moves to a new version.
++    if (!(await isOnboarded()) || (ONLINE_DEMO && !demoDataIsCurrent())) {
 +      if (!ONLINE_DEMO) return { state: "setup", mode: "browser", existing };
-+      // The demo opens the example profile straight away; this reloads the page, so "Opening…" stays until then.
++      // This reloads the page, so "Opening…" stays until then.
++      markDemoDataCurrent();
 +      await createExampleProfile("browser");
 +      return new Promise<never>(() => {});
 +    }
@@ -46,7 +48,7 @@ index 432c3d3..7276497 100644
      return { state: "ready", mode: "browser", profiles: [], activeId: null };
    }
 diff --git a/apps/web/src/app/brain/Brain.tsx b/apps/web/src/app/brain/Brain.tsx
-index 4edea28..0cc586d 100644
+index ab82d69..75cbfaf 100644
 --- a/apps/web/src/app/brain/Brain.tsx
 +++ b/apps/web/src/app/brain/Brain.tsx
 @@ -7,6 +7,7 @@ import { BrainIcon, CloseIcon, FileIcon, HistoryIcon, NewChatIcon } from "../com
@@ -57,7 +59,7 @@ index 4edea28..0cc586d 100644
  import { loadedProfileId } from "../profiles";
  import { Composer } from "./Composer";
  import { loadHistory } from "./chatHistory";
-@@ -309,6 +310,19 @@ function Panel({ panelRef, closing, onClosed }: { panelRef: React.RefObject<HTML
+@@ -310,6 +311,19 @@ function Panel({ panelRef, closing, onClosed }: { panelRef: React.RefObject<HTML
  }
  
  function NoServer() {
@@ -78,18 +80,22 @@ index 4edea28..0cc586d 100644
      <div className="rounded-xl border border-warn/30 bg-warn-soft p-4">
        <p className="font-medium">Brain needs the app's local server</p>
 diff --git a/apps/web/src/app/components/AppShell.tsx b/apps/web/src/app/components/AppShell.tsx
-index 4ee24d8..fddd767 100644
+index 6a0ac04..dfaa028 100644
 --- a/apps/web/src/app/components/AppShell.tsx
 +++ b/apps/web/src/app/components/AppShell.tsx
-@@ -4,6 +4,7 @@ import { Brain } from "../brain/Brain";
+@@ -4,8 +4,10 @@ import { Brain } from "../brain/Brain";
  import { openBrain, useBrain } from "../brain/store";
  import { useProfile } from "../hooks";
  import { BIOMARKER_MAP } from "../knowledge";
-+import { DOWNLOAD_URL, ONLINE_DEMO } from "../onlineDemo";
- import { useProfiles, useSaveStatus } from "../profiles";
+-import { useProfiles, useSaveStatus } from "../profiles";
++import { DOWNLOAD_URL, markDemoDataCurrent, ONLINE_DEMO } from "../onlineDemo";
++import { createExampleProfile, useProfiles, useSaveStatus } from "../profiles";
  import { href, type Route } from "../router";
++import { ConfirmDialog } from "./ConfirmDialog";
  import {
-@@ -312,6 +313,15 @@ function AppBanners() {
+   AgeIcon,
+   BodyIcon,
+@@ -317,6 +319,28 @@ function AppBanners() {
        {person.example && (
          <p className="animate-fade rounded-xl border border-warn/25 bg-warn-soft px-4 py-2.5 text-sm text-ink">
            <span className="font-medium">Example profile.</span> All data is fictional—not evidence that a habit works.
@@ -100,6 +106,19 @@ index 4ee24d8..fddd767 100644
 +              <a href={DOWNLOAD_URL} className="font-medium text-accent underline underline-offset-2">
 +                Get the desktop app
 +              </a>
++              <span aria-hidden="true"> · </span>
++              <ConfirmDialog
++                trigger="Start the demo again"
++                triggerVariant="link"
++                triggerClassName="min-h-0 align-baseline underline"
++                title="Start the demo again?"
++                description="The example profile is made fresh, with its dates up to today. Anything you added or ticked in this browser is removed."
++                confirmLabel="Start again"
++                onConfirm={async () => {
++                  markDemoDataCurrent();
++                  await createExampleProfile("browser");
++                }}
++              />
 +            </>
 +          )}
            {mode === "folders" && (
@@ -107,10 +126,10 @@ index 4ee24d8..fddd767 100644
                {" "}
 diff --git a/apps/web/src/app/onlineDemo.ts b/apps/web/src/app/onlineDemo.ts
 new file mode 100644
-index 0000000..8a350ed
+index 0000000..39dc505
 --- /dev/null
 +++ b/apps/web/src/app/onlineDemo.ts
-@@ -0,0 +1,11 @@
+@@ -0,0 +1,34 @@
 +/**
 + * The online demo: a static copy of the page built with `VITE_BT_DEMO=1` (`bun run build:demo` in apps/web)
 + * and hosted for people to try the app before downloading it. It is the browser mode the static page already
@@ -122,6 +141,29 @@ index 0000000..8a350ed
 +
 +/** Where the demo sends people for the desktop app. */
 +export const DOWNLOAD_URL = "https://biomarkers.ai2070.net/#download";
++
++/**
++ * The app version the visitor's example data was made with. The example is made fresh when the demo moves to a
++ * new version (new features come with new example data), and when the visitor asks to start again. Kept in this
++ * browser only; if storage is blocked, the example is simply not refreshed.
++ */
++const VERSION_KEY = "bt-demo-version";
++
++export function demoDataIsCurrent(): boolean {
++  try {
++    return localStorage.getItem(VERSION_KEY) === __APP_VERSION__;
++  } catch {
++    return true;
++  }
++}
++
++export function markDemoDataCurrent(): void {
++  try {
++    localStorage.setItem(VERSION_KEY, __APP_VERSION__);
++  } catch {
++    // Storage blocked: the next visit keeps the data it has.
++  }
++}
 diff --git a/apps/web/src/env.d.ts b/apps/web/src/env.d.ts
 index 7040d36..41e3931 100644
 --- a/apps/web/src/env.d.ts

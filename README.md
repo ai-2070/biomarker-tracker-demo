@@ -25,6 +25,9 @@ and no server. With `VITE_BT_DEMO=1` the patched app:
   screen;
 - says in the example banner that this is the online demo, that anything added stays in this
   browser, and links to the desktop download;
+- makes the example profile fresh when the demo moves to a new app version (the version its data was made
+  with is kept in the visitor's browser), and the example banner has **Start the demo again**, which makes it
+  fresh on request, with its dates up to today;
 - shows "Brain isn't in the online demo" instead of instructions to start the local server,
   since the assistant needs the desktop app;
 - asks search engines not to index it, with a canonical link to the website. `vercel.json`
