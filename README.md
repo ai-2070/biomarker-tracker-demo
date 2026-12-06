@@ -60,3 +60,9 @@ Import this repository as a Vercel project. `vercel.json` sets everything: no in
 build script, the `dist` output and the noindex header. Add the domain
 `demo.biomarkers.ai2070.net` and create the DNS record Vercel shows (a `CNAME` for
 `demo.biomarkers`). The app uses hash routes, so no rewrites are needed.
+
+## Licence
+
+This repository is public so the site can be built and deployed from it. It is not open source: no licence is
+granted, and all rights are reserved by AI 2070. The app itself, [Biomarker Tracker](https://github.com/ai-2070/biomarker-tracker),
+is open source under its own MIT licence.
